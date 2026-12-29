@@ -32,7 +32,16 @@ static UIWindow *XYKeyWindow(void) {
             }
         }
     }
-    return UIApplication.sharedApplication.windows.firstObject;
+    // 兜底：遍历所有已连接的窗口场景（不要求处于前台激活状态）
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if ([scene isKindOfClass:UIWindowScene.class]) {
+            UIWindow *window = ((UIWindowScene *)scene).windows.firstObject;
+            if (window) {
+                return window;
+            }
+        }
+    }
+    return nil;
 }
 
 static UIViewController *XYTopViewController(void) {
@@ -254,8 +263,8 @@ static UIView *XYWrapView(UIView *view, UIEdgeInsets insets) {
 
 - (instancetype)init {
     if (self = [super init]) {
-        _modalPresentationStyle = UIModalPresentationOverFullScreen;
-        _modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+        self.modalPresentationStyle = UIModalPresentationOverFullScreen;
+        self.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
     }
     return self;
 }
