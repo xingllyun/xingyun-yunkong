@@ -91,7 +91,7 @@ final class Mailer
                 $mail->SMTPSecure = '';
                 $mail->SMTPAutoTLS = false;
             }
-            $mail->SMTPTimeout = 10;
+            $mail->Timeout = 10;
             $from = (string) Settings::get('mail_from');
             $mail->setFrom($from, (string) Settings::get('mail_from_name', '星云云控'));
             $mail->addAddress($to);
