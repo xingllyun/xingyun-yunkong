@@ -54,9 +54,9 @@ targets:
           - "$(SRCROOT)/ThirdParty/zsign/src/common"
           - "$(SRCROOT)/ThirdParty/zsign/src/third-party/zlib"
           - "$(SRCROOT)/ThirdParty/openssl/include"
-      configFiles:
-        Debug: Config/ThirdParty.xcconfig
-        Release: Config/ThirdParty.xcconfig
+    configFiles:
+      Debug: Config/ThirdParty.xcconfig
+      Release: Config/ThirdParty.xcconfig
     dependencies:
       - package: ZIPFoundation
 schemes:
