@@ -1,0 +1,2 @@
+// 默认不链接 ZSign / OpenSSL，ZSignBridge 会以未集成模式编译（签名时返回明确错误）。
+// 运行 ios/scripts/prepare-zsign.sh 后本文件会被自动改写为链接 OpenSSL 静态库的配置。

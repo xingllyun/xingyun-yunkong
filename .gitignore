@@ -1,0 +1,48 @@
+# macOS / Xcode
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# 构建产物
+build/
+dist/
+ios/build/
+ios/dist/
+ios/XingYunYunKong.xcodeproj/
+ios/CloudInject/.theos/
+.theos/
+
+# 签名材料与安装包（禁止入库）
+*.ipa
+*.p12
+*.mobileprovision
+
+# 后台运行环境与日志
+.env
+backend/.env
+backend/vendor/
+backend/storage/logs/*
+backend/storage/cache/*
+backend/storage/uploads/*
+backend/config/*
+backend/storage/install.lock
+!backend/config/.gitkeep
+!backend/storage/.gitkeep
+!backend/storage/logs/.gitkeep
+!backend/storage/cache/.gitkeep
+!backend/storage/uploads/.gitkeep
+*.dump.sql
+
+# iOS 第三方依赖（由 ios/scripts/prepare-zsign.sh 准备，不入库）
+ios/ThirdParty/zsign/src/*
+!ios/ThirdParty/zsign/src/.gitkeep
+ios/ThirdParty/zsign/LICENSE
+ios/ThirdParty/openssl/include/*
+!ios/ThirdParty/openssl/include/.gitkeep
+ios/ThirdParty/openssl/lib/*
+!ios/ThirdParty/openssl/lib/.gitkeep
+
+# 其它
+*.log
+*.tmp

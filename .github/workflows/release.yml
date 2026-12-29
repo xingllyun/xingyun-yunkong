@@ -1,0 +1,125 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    uses: ./.github/workflows/build-ios.yml
+
+  release:
+    name: Create GitHub Release
+    needs: build-ios
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download iOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: XingYunYunKong-unsigned
+          path: dist
+
+      - name: Prepare release files
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p release
+
+          cp dist/XingYunYunKong-unsigned.ipa "release/XingYunYunKong-v${VERSION}-unsigned.ipa"
+          cp dist/CloudInject.dylib "release/CloudInject-v${VERSION}.dylib"
+
+          # 后台源码 zip：必须包含 .env.example、schema.sql、README-DEPLOY.md、bin/create-admin.php、
+          # 可视化安装向导（app/ 与 views/install）、composer.json；不能包含真实 .env、日志、安装锁
+          (cd backend && zip -rq "../release/xingyun-backend-v${VERSION}.zip" . \
+            -x ".env" "storage/logs/*" "storage/cache/*" "storage/uploads/*" "storage/install.lock" ".git/*" "*.log")
+
+          # 文档 zip
+          (cd docs && zip -rq "../release/xingyun-docs-v${VERSION}.zip" .)
+
+          # 额外安全 APP / 安卓 APP（如有）
+          shopt -s nullglob
+          for f in release-assets/safe-apps/* release-assets/android/*.apk; do
+            case "$f" in
+              *.md|*.gitkeep) continue ;;
+            esac
+            if [ -f "$f" ]; then
+              cp "$f" release/
+            fi
+          done
+          shopt -u nullglob
+
+          ls -lh release
+
+      - name: Generate checksums
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum * > "../XingYunYunKong-v${VERSION}-checksums.txt"
+          mv "../XingYunYunKong-v${VERSION}-checksums.txt" .
+          cat "XingYunYunKong-v${VERSION}-checksums.txt"
+
+      - name: Generate README-RELEASE.md
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, subprocess
+
+          version = os.environ["VERSION"]
+          tag = os.environ["GITHUB_REF_NAME"]
+
+          with open(f"release/XingYunYunKong-v{version}-checksums.txt", encoding="utf-8") as f:
+              sha = f.read().strip()
+
+          prev = subprocess.run(
+              ["git", "describe", "--tags", "--abbrev=0", f"{tag}^"],
+              capture_output=True, text=True
+          ).stdout.strip()
+          if prev:
+              log = subprocess.run(
+                  ["git", "log", "--pretty=format:- %s", f"{prev}..{tag}"],
+                  capture_output=True, text=True
+              ).stdout.strip()
+          else:
+              log = "- 初始版本"
+          if not log:
+              log = "- 维护更新"
+
+          date = subprocess.run(["date", "-u", "+%Y-%m-%d"], capture_output=True, text=True).stdout.strip()
+
+          with open("docs/README-RELEASE.template.md", encoding="utf-8") as f:
+              text = f.read()
+
+          text = text.replace("{version}", version).replace("{date}", date).replace("{sha256 list}", sha)
+          text = re.sub(r"## 本次变更\n\n(?:- \{change \d+\}\n?)+", "## 本次变更\n\n" + log + "\n", text)
+
+          with open("README-RELEASE.md", "w", encoding="utf-8") as f:
+              f.write(text)
+          PY
+          cp README-RELEASE.md release/README-RELEASE.md
+          head -n 40 README-RELEASE.md
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+            gh release edit "$TAG" --title "星云云控 v${VERSION}" --notes-file README-RELEASE.md
+          else
+            gh release create "$TAG" release/* \
+              --title "星云云控 v${VERSION}" \
+              --notes-file README-RELEASE.md \
+              --verify-tag
+          fi

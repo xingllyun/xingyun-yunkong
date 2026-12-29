@@ -1,0 +1,139 @@
+name: build-ios
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ios.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          if [ -d /Applications/Xcode_15.4.app ]; then
+            sudo xcode-select -s /Applications/Xcode_15.4.app
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Install tools
+        run: brew install ldid xcodegen xz
+
+      - name: Install Theos
+        run: |
+          set -euo pipefail
+          export THEOS="$HOME/theos"
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          echo "$THEOS/bin" >> "$GITHUB_PATH"
+
+      - name: Build CloudInject.dylib (Theos, arm64, iOS 15.0+)
+        run: |
+          set -euo pipefail
+          cd ios/CloudInject
+          make clean || true
+          make FINALPACKAGE=1
+          DYLIB="$(find .theos/obj -type f -name 'CloudInject.dylib' | head -n 1)"
+          if [ -z "$DYLIB" ]; then
+            echo "CloudInject.dylib not found" >&2
+            find .theos -maxdepth 4 -type f | head -n 50 || true
+            exit 1
+          fi
+          cp "$DYLIB" ../Resources/CloudInject.dylib.bin
+          ls -lh ../Resources/CloudInject.dylib.bin
+          file ../Resources/CloudInject.dylib.bin
+
+      - name: Prepare ZSign and OpenSSL (optional)
+        id: prepare_zsign
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          cd ios
+          ./scripts/prepare-zsign.sh
+
+      - name: Generate Xcode project (XcodeGen)
+        run: |
+          set -euo pipefail
+          cd ios
+          xcodegen generate
+          ls -la
+
+      - name: Build unsigned app
+        run: |
+          set -euo pipefail
+          cd ios
+          set -o pipefail
+          xcodebuild \
+            -project XingYunYunKong.xcodeproj \
+            -scheme XingYunYunKong \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build 2>&1 | tee xcodebuild.log | tail -n 120
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          cd ios
+          rm -rf dist artifacts
+          mkdir -p dist/Payload artifacts
+          cp -R build/Build/Products/Release-iphoneos/XingYunYunKong.app dist/Payload/
+          (cd dist && zip -qry XingYunYunKong-unsigned.ipa Payload)
+          cp dist/XingYunYunKong-unsigned.ipa artifacts/XingYunYunKong-unsigned.ipa
+          cp Resources/CloudInject.dylib.bin artifacts/CloudInject.dylib
+          cp xcodebuild.log artifacts/xcodebuild.log
+          ls -lh artifacts
+          echo "ZSign prepared: ${{ steps.prepare_zsign.outcome }}"
+
+      - name: Upload IPA and dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: XingYunYunKong-unsigned
+          path: |
+            ios/artifacts/XingYunYunKong-unsigned.ipa
+            ios/artifacts/CloudInject.dylib
+            ios/artifacts/xcodebuild.log
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload dSYM (optional)
+        if: always()
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: XingYunYunKong-dSYM
+          path: ios/build/Build/Products/Release-iphoneos/*.dSYM
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: xcodebuild-log
+          path: ios/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7

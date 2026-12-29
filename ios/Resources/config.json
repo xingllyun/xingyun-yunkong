@@ -1,0 +1,5 @@
+{
+  "apiBaseUrl": "https://ios.iocc.uno/api",
+  "channel": "default",
+  "requestTimeout": 4
+}

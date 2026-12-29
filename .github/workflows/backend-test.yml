@@ -1,0 +1,89 @@
+name: backend-test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-test.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: PHP 8.2 + MySQL 8 tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: rootpass
+          MYSQL_DATABASE: xingyun_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -prootpass"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: pdo_mysql, mbstring, curl, zip, xml, gd, openssl, fileinfo
+          coverage: none
+
+      - name: Install Composer dependencies
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: PHP syntax check (php -l)
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          find app public views bin tests -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Start PHP built-in server
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          nohup php -S 127.0.0.1:8088 -t public public/router.php > /tmp/php-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8088/api/health >/dev/null 2>&1; then
+              echo "server is up"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "server failed to start" >&2
+          cat /tmp/php-server.log >&2
+          exit 1
+
+      - name: Run API end-to-end tests
+        working-directory: backend
+        env:
+          TEST_DB_ROOT_USER: root
+          TEST_DB_ROOT_PASS: rootpass
+          TEST_DB_NAME: xingyun_test
+        run: php tests/run.php
+
+      - name: Upload server log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: php-server-log
+          path: /tmp/php-server.log
+          if-no-files-found: ignore
+          retention-days: 7

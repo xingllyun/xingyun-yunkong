@@ -1,0 +1,8 @@
+此文件为占位文件。
+
+真正的 CloudInject.dylib.bin 由 Theos 构建 CloudInject.dylib 后复制而来：
+  cd ios/CloudInject && make
+  cp .theos/obj/.../CloudInject.dylib ../Resources/CloudInject.dylib.bin
+
+或运行 ios/scripts/build-cloudinject.sh（需要已安装 Theos）。
+未替换为真正的 Mach-O 动态库前，IPA 注入会提示“未找到内置的 CloudInject.dylib 资源”。
