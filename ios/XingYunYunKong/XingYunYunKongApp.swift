@@ -1,6 +1,7 @@
 import SwiftUI
 
 @main
+@MainActor
 struct XingYunYunKongApp: App {
     @StateObject private var appState = AppState()
 
