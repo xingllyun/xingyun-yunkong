@@ -2,6 +2,8 @@
 
 > 星云云控 —— iOS 云注入、远程公告、应用升级、自动签名管理工具  
 > 主页标题：云注入　品牌色：`#008577`　版权：© 2026 星云云络（IOCC）科技 版权所有 · 星云云控
+>
+> GitHub：[xingllyun/xingyun-yunkong](https://github.com/xingllyun/xingyun-yunkong)　最新发布：[v1.0.0](https://github.com/xingllyun/xingyun-yunkong/releases/tag/v1.0.0)
 
 星云云控由 **iOS App（SwiftUI）**、**注入模块 CloudInject.dylib（Theos）** 与 **PHP 8.2 + MySQL 8 后台** 组成，用于管理自用 iOS 应用的远程公告、应用升级、应用统计与自动签名。
 
