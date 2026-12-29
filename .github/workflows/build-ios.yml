@@ -36,24 +36,25 @@ jobs:
           swift --version
 
       - name: Install tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-          HOMEBREW_NO_ANALYTICS: "1"
         run: |
           set -euo pipefail
-          # Theos 需要 ldid 做假签名；ldid 体积小，关闭 brew 自动更新后安装很快
-          brew install ldid
-          # XcodeGen 直接使用官方发布包，避免 brew 在 Intel runner 上长时间更新/编译
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share"
+          # ldid：Theos 假签名所需。使用 Procursus 预编译二进制，避免 Homebrew 在 Intel runner 上长时间编译
+          LDID_URL="https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64"
+          if [ "$(uname -m)" = "arm64" ]; then
+            LDID_URL="https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_arm64"
+          fi
+          curl -fsSL "$LDID_URL" -o "$HOME/.local/bin/ldid"
+          chmod +x "$HOME/.local/bin/ldid"
+          codesign --force --sign - "$HOME/.local/bin/ldid" 2>/dev/null || true
+          # XcodeGen：直接使用官方发布包
           curl -fsSL "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip" -o "$RUNNER_TEMP/xcodegen.zip"
           unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
-          mkdir -p "$HOME/.local/bin" "$HOME/.local/share"
           cp "$RUNNER_TEMP/xcodegen/xcodegen/bin/xcodegen" "$HOME/.local/bin/xcodegen"
           cp -R "$RUNNER_TEMP/xcodegen/xcodegen/share/xcodegen" "$HOME/.local/share/"
           chmod +x "$HOME/.local/bin/xcodegen"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/xcodegen" --version
-
       - name: Install Theos
         run: |
           set -euo pipefail
