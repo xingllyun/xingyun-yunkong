@@ -164,6 +164,10 @@ server {
 
 > `/uploads/feedback/YYYYMM/<32位hex>.(jpg|png|webp|gif)` 由 `public/index.php` 读取 `storage/uploads/feedback/` 输出，无需额外 location。
 
+**使用 Apache / 宝塔 Apache 时**：站点根目录同样指向 `backend/public`，开启 `mod_rewrite` 并将站点 `AllowOverride` 设为 `All`；包内已提供 `public/.htaccess`，会自动把 `/install`、`/ioccoi`、`/api` 交给 `public/index.php`。若使用宝塔 Nginx，请在“伪静态”中粘贴上面 `location / { try_files ... }` 对应规则（即 `try_files $uri $uri/ /index.php?$query_string;`），否则访问 `/ioccoi` 会返回 404。
+
+> 说明：`/ioccoi`、`/install`、`/api` 是 `public/index.php` 分发的前缀，不是磁盘上的同名文件夹，压缩包里没有 `ioccoi/` 目录属于正常结构。
+
 检查并重载：
 
 ```bash

@@ -1,0 +1,12 @@
+# Apache 重写规则：将 /install、/ioccoi、/api 等请求统一交给 public/index.php
+# 站点根目录必须指向 backend/public，并启用 mod_rewrite（AllowOverride All）
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+# 禁止列出目录
+Options -Indexes
