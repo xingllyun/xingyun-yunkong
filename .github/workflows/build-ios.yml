@@ -19,7 +19,7 @@ permissions:
 jobs:
   build:
     name: Build unsigned IPA
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -27,9 +27,7 @@ jobs:
 
       - name: Select Xcode
         run: |
-          if [ -d /Applications/Xcode_15.4.app ]; then
-            sudo xcode-select -s /Applications/Xcode_15.4.app
-          fi
+          ls -d /Applications/Xcode*.app || true
           xcodebuild -version
           swift --version
 
