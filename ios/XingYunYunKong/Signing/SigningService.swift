@@ -81,11 +81,11 @@ final class SigningService {
             try FileManager.default.removeItem(at: outputURL)
         }
 
-        let ok: Bool
         do {
-            // ObjC 的 NSError ** 参数会被 Swift 自动导入为 throws，调用时不再传 error:
-            ok = try ZSignBridge.signIPA(
-                ipaPath: sourceURL.path,
+            // ObjC 的 BOOL + NSError ** 方法会被 Swift 自动导入为返回 Void 的 throws 方法：
+            // 第一个参数无标签，不再传 error: 参数，失败时直接抛出错误。
+            try ZSignBridge.signIPA(
+                sourceURL.path,
                 outputPath: outputURL.path,
                 p12Path: store.p12URL(for: certificate).path,
                 p12Password: store.password(for: certificate),
@@ -97,9 +97,6 @@ final class SigningService {
             )
         } catch {
             throw SigningError.zsignFailed(error.localizedDescription)
-        }
-        if !ok {
-            throw SigningError.zsignFailed("未知错误")
         }
         try Self.validateSignedIPA(outputURL)
         return outputURL

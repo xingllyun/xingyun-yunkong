@@ -35,7 +35,7 @@ fi
 
 # 2. OpenSSL（iOS arm64，静态库）
 if [ ! -f "$OPENSSL_DIR/lib/libcrypto.a" ] || [ ! -f "$OPENSSL_DIR/lib/libssl.a" ]; then
-  echo "==> 构建 OpenSSL $OPENSSL_VERSION（ios64-cross, arm64）"
+  echo "==> 构建 OpenSSL ${OPENSSL_VERSION}（ios64-cross, arm64）"
   WORK="$(mktemp -d)"
   cd "$WORK"
   curl -fsSL "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION/openssl-$OPENSSL_VERSION.tar.gz" -o openssl.tar.gz

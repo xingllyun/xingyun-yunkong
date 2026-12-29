@@ -89,22 +89,16 @@ enum CertificateParser {
     // MARK: - mobileprovision（CMS 签名包裹的 plist）
 
     static func parseProfile(data: Data) throws -> ParsedProfile {
-        var decoderRef: CMSDecoder?
-        guard CMSDecoderCreate(&decoderRef) == errSecSuccess, let decoder = decoderRef else {
-            throw CertificateParseError.invalidProfile("无法创建 CMS 解码器")
-        }
-        let updateStatus = data.withUnsafeBytes { raw -> OSStatus in
-            guard let base = raw.baseAddress else { return errSecParam }
-            return CMSDecoderUpdateMessage(decoder, base, data.count)
-        }
-        guard updateStatus == errSecSuccess, CMSDecoderFinalizeMessage(decoder) == errSecSuccess else {
+        // mobileprovision 是 CMS 签名包裹的 XML plist。iOS 未公开 CMSDecoder，
+        // 直接在二进制中定位 XML plist 的起止标记并截取内容后解析。
+        let startMarker = Data("<?xml".utf8)
+        let endMarker = Data("</plist>".utf8)
+        guard let startRange = data.range(of: startMarker),
+              let endRange = data.range(of: endMarker, options: [], in: startRange.lowerBound..<data.count) else {
             throw CertificateParseError.invalidProfile("不是有效的 mobileprovision 文件")
         }
-        var contentRef: CFData?
-        guard CMSDecoderCopyContent(decoder, &contentRef) == errSecSuccess, let content = contentRef as Data? else {
-            throw CertificateParseError.invalidProfile("无法读取描述文件内容")
-        }
-        guard let plist = try PropertyListSerialization.propertyList(from: content, options: [], format: nil) as? [String: Any] else {
+        let content = data.subdata(in: startRange.lowerBound..<endRange.upperBound)
+        guard let plist = try? PropertyListSerialization.propertyList(from: content, options: [], format: nil) as? [String: Any] else {
             throw CertificateParseError.invalidProfile("描述文件内容无法解析")
         }
         let name = plist["Name"] as? String ?? "未命名描述文件"
