@@ -53,7 +53,7 @@
 
 ### GitHub Actions
 
-- `build-ios.yml`：macos-14，Theos 构建 `CloudInject.dylib`，准备 ZSign/OpenSSL，复制 `CloudInject.dylib.bin`，XcodeGen + `xcodebuild` 构建未签名 App，打包 `XingYunYunKong-unsigned.ipa`，上传 IPA / dylib / dSYM artifact。
+- `build-ios.yml`：`macos-15-intel`（Xcode 16.4），安装 Theos 并用 Theos 构建 `CloudInject.dylib`（arm64），准备 ZSign/OpenSSL 静态库，复制 `CloudInject.dylib.bin`，XcodeGen 2.49.1 + `xcodebuild` 构建未签名 App，打包 `XingYunYunKong-unsigned.ipa`，上传 IPA / dylib / dSYM artifact。ldid 与 XcodeGen 使用预编译二进制，不依赖 Homebrew，避免 Intel runner 上 `brew` 长时间卡住。
 - `release.yml`：tag `v*`，构建并打包 `XingYunYunKong-v{version}-unsigned.ipa`、`CloudInject-v{version}.dylib`、`xingyun-backend-v{version}.zip`、`xingyun-docs-v{version}.zip`、SHA256、额外安全 APP / 安卓 APP 附件、`README-RELEASE.md`，创建 Release。
 - `backend-test.yml`：PHP 8.2 + MySQL 8，`php -l` 与 `backend/tests/run.php` 端到端测试。
 
@@ -108,6 +108,8 @@ open XingYunYunKong.xcodeproj
 ```
 
 未签名 IPA 命令行构建见 `ios/README.md`；CI 中使用 `build-ios.yml` 自动完成。
+
+**GitHub 云端构建已验证**：`build-ios` 在 `macos-15-intel` + Xcode 16.4 上一次通过（run `52511227570`），产物 `XingYunYunKong-unsigned.ipa`（2.6 MB，内含 arm64 主程序、`CloudInject.dylib.bin` 106 KB、`config.json`）、`CloudInject.dylib` 与 dSYM；日志确认 `ZSign prepared: success`，OpenSSL 已静态链接进主程序。`backend-test` 在 PHP 8.2 + MySQL 8 下 132 项测试通过。
 
 > 说明：开发文档目标为 iOS 15.0+，但指定使用 `NavigationStack` / `NavigationSplitView`（iOS 16 API），App 部署目标按 iOS 16.0 配置；`CloudInject.dylib` 保持 iOS 15.0+。
 

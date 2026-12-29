@@ -3,7 +3,7 @@
 对应开发文档第 9、10 节。标注说明：
 
 - **自动**：已由 `backend/tests/run.php` 端到端测试覆盖（最近一次结果：通过 132 项，失败 0 项）。
-- **手工**：需在 macOS / Xcode 或真实设备上验证（本仓库 Linux 环境无法编译运行 iOS 代码）。
+- **手工**：需在真实设备 / 模拟器上验证功能与签名链路（iOS 代码已由 GitHub Actions 在 macOS + Xcode 16.4 上完成编译与打包，见第 11 节）。
 
 ## 0. 自动化测试运行方式
 
@@ -138,13 +138,13 @@ CI 中的 `backend-test.yml` 会执行 `php -l` 与上述测试。
 | 更新日志、使用说明、问题反馈 | `ChangelogView`、`HelpView`、`FeedbackView`、后台管理 | 自动（接口）+ 手工（App） |
 | 后台 `/ioccoi`、API `/api` | `AdminWebController`、`routes.php` | 自动 |
 | Web 可视化安装、安装后上锁 | `InstallController`、`/install` | 自动 |
-| GitHub Actions 自动构建；Release 含未签名 IPA、dylib、后台 zip、文档 zip、SHA256、额外附件 | `.github/workflows/*.yml` | 手工（推送后触发） |
+| GitHub Actions 自动构建；Release 含未签名 IPA、dylib、后台 zip、文档 zip、SHA256、额外附件 | `.github/workflows/*.yml` | 通过（`build-ios` run 52511227570，`backend-test` run 52494238355） |
 | 仅包含既定功能 | 未实现远程注册机、绑定检测、启动图、清羽弹窗、进入密码、分享、互换算量、开发者入驻、应用商店 | 代码审查 |
 
 ## 11. 已知未完成 / 需人工确认项
 
-1. **iOS 编译**：本环境为 Linux，未安装 Xcode；Swift 代码通过 tree-sitter 语法解析（全部文件无语法错误），但类型检查、SwiftUI 预览、ZSign C++ 源码与 OpenSSL 链接需在 macOS 上首次构建确认。
-2. **CloudInject.dylib.bin**：仓库内为占位文件，需运行 `ios/scripts/build-cloudinject.sh` 或由 `build-ios.yml` 生成真实 dylib 后替换；`IPAInjector` 会校验 Mach-O 魔数，占位文件会触发“未找到内置的 CloudInject.dylib 资源”。
-3. **ZSign / OpenSSL**：需运行 `ios/scripts/prepare-zsign.sh` 准备；CI 中该步骤失败不会阻断构建（自动降级为未集成模式）。
+1. **iOS 编译**：已通过 GitHub Actions 云端构建验证（`build-ios` run 52511227570，macos-15-intel + Xcode 16.4，`** BUILD SUCCEEDED **`，`ZSign prepared: success`）；Swift 类型检查、ZSign C++ 源码与 OpenSSL 静态库链接均通过。本地 Xcode 15/16 首次打开工程仍建议编译一次确认。
+2. **CloudInject.dylib.bin**：仓库内为占位文件；`build-ios.yml` 会先用 Theos 构建真实 arm64 dylib 并替换后再打包，下载的 IPA 内已是真实 Mach-O（106 KB）。本地构建前需运行 `ios/scripts/build-cloudinject.sh`；`IPAInjector` 会校验 Mach-O 魔数，占位文件会触发“未找到内置的 CloudInject.dylib 资源”。
+3. **ZSign / OpenSSL**：`prepare-zsign.sh` 在 CI 中成功下载 ZSign 源码、静态编译 OpenSSL 3.0.15 并生成 `Config/ThirdParty.xcconfig`，OpenSSL 已静态链接进主程序；本地构建前同样需运行该脚本，否则 ZSignBridge 降级为“未集成”模式（其余功能不受影响）。
 4. **iOS 部署目标**：文档要求 iOS 15.0+，但指定使用 `NavigationStack`/`NavigationSplitView`（iOS 16 API），工程按 iOS 16.0 配置；`CloudInject.dylib` 仍为 iOS 15.0+。
 5. **真机注入/签名/安装链路**：需要样本 IPA、自备证书与真机，属于人工测试范围（见 9.1、9.2）。
